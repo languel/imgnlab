@@ -22,19 +22,19 @@
 - Relying on stale memory for rapidly changing local-model/runtime capabilities.
 
 ## Domain Notes
-- Repo path: `/Users/liuboto/dev/kleines`.
-- Folder currently has no `.git` metadata; treat it as a plain workspace unless user initializes git.
+- Repo path: `/Users/liuboto/dev/imgnlab`.
+- Git repository initialized with `main` branch; GitHub remote: `https://github.com/languel/imgnlab` (public).
 - Local machine has `ollama 0.16.2` with `x/flux2-klein:latest` and `x/z-image-turbo:latest` installed.
 - `x/flux2-klein` local checks: `/v1/images/generations` returned one `b64_json` in ~6.5s at `size=512x512`; `/api/generate` returned `image` with `options.steps=4` in ~24.5s.
 - `/v1/images/generations` with `x/flux2-klein`: `size=256x256` ~4.1s, `512x512` ~6.5s, `1024x1024` ~26.8s in local tests.
 - `/api/generate` stream mode emits progress JSON lines (`completed`/`total`) and final line with base64 `image`.
 - Official Ollama FAQ confirms `OLLAMA_ORIGINS` is the CORS control; defaults include `127.0.0.1` and `0.0.0.0`, plus extension scheme patterns in docs.
 - `x/flux2-klein` accepts image-to-image payloads via `/api/generate` with `images: [<base64>]` and returns `image` base64 output.
-- New demo added at `/Users/liuboto/dev/kleines/p5-live-drawing-demo` using global p5 mode (`index.html` + `sketch.js`), with manual/auto generation controls.
+- New demo added at `/Users/liuboto/dev/imgnlab/p5-live-drawing-demo` using global p5 mode (`index.html` + `sketch.js`), with manual/auto generation controls.
 - Fixed-seed verification: with `x/flux2-klein` and `options.seed=123`, outputs were byte-identical for different input images and even without any `images` input, indicating img conditioning may be ignored for this model/path.
 - Live demo controls currently include button + shortcut parity: Generate `G`, Auto `A`, Feed Input `F`, Clear canvas `C`.
 - Additional fixed-seed checks showed `x/z-image-turbo` also returning byte-identical images to `x/flux2-klein` for tested img2img payloads; `strength` changes had no effect in those tests, so balance controls may be model-ignored.
-- Added `/Users/liuboto/dev/kleines/cli-generation-guide/README.md` with copy/paste CLI flows for text2img/img2img and controlled params (`resolution`, `steps`, `seed`, balance mapping).
+- Added `/Users/liuboto/dev/imgnlab/cli-generation-guide/README.md` with copy/paste CLI flows for text2img/img2img and controlled params (`resolution`, `steps`, `seed`, balance mapping).
 - Added integration example folders:
-  - `/Users/liuboto/dev/kleines/cablesgl-operator-example` (Script OP JS + README)
-  - `/Users/liuboto/dev/kleines/touchdesigner-scriptops-example` (Script DAT callbacks + README)
+  - `/Users/liuboto/dev/imgnlab/cablesgl-operator-example` (Script OP JS + README)
+  - `/Users/liuboto/dev/imgnlab/touchdesigner-scriptops-example` (Script DAT callbacks + README)
