@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>p5 + Ollama Image Demo</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0f14;
+        --panel: #131a22;
+        --panel-border: #233041;
+        --text: #dbe5f0;
+        --muted: #90a4b9;
+        --accent: #57b0ff;
+        --danger: #ff6f91;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle at 20% 20%, #1a2432, var(--bg) 45%);
+        font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        color: var(--text);
+      }
+
+      #controls {
+        position: fixed;
+        z-index: 2;
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        padding: 12px;
+        border: 1px solid var(--panel-border);
+        border-radius: 12px;
+        background: color-mix(in oklab, var(--panel) 88%, transparent);
+        backdrop-filter: blur(8px);
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+
+      .row:last-child {
+        margin-bottom: 0;
+      }
+
+      input,
+      select,
+      button {
+        border: 1px solid var(--panel-border);
+        border-radius: 8px;
+        background: #0c141d;
+        color: var(--text);
+        padding: 8px 10px;
+        font-size: 14px;
+      }
+
+      input,
+      select {
+        min-width: 0;
+      }
+
+      #prompt {
+        flex: 1 1 460px;
+      }
+
+      #model {
+        flex: 0 1 200px;
+      }
+
+      #size {
+        flex: 0 0 100px;
+      }
+
+      button {
+        cursor: pointer;
+        background: linear-gradient(180deg, #2b90f6, var(--accent));
+        color: #02111f;
+        font-weight: 700;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      #status {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      #status.error {
+        color: var(--danger);
+      }
+
+      #help {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      main {
+        width: 100%;
+        height: 100%;
+      }
+
+      canvas {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="controls">
+      <div class="row">
+        <input
+          id="prompt"
+          type="text"
+          value="a minimal geometric poster, orange circle over blue grid, high contrast"
+          spellcheck="false"
+        />
+        <input id="model" type="text" value="x/flux2-klein" spellcheck="false" />
+        <select id="size">
+          <option value="256x256">256</option>
+          <option value="512x512" selected>512</option>
+          <option value="1024x1024">1024</option>
+        </select>
+        <button id="generate">Generate</button>
+      </div>
+      <div class="row">
+        <div id="status">Ready.</div>
+      </div>
+      <div class="row">
+        <div id="help">
+          Endpoint: <code>http://localhost:11434/v1/images/generations</code>
+        </div>
+      </div>
+    </div>
+    <main id="app"></main>
+
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
+    <script>
+      const endpoint = "http://localhost:11434/v1/images/generations";
+
+      const promptInput = document.getElementById("prompt");
+      const modelInput = document.getElementById("model");
+      const sizeInput = document.getElementById("size");
+      const generateButton = document.getElementById("generate");
+      const statusEl = document.getElementById("status");
+      const controlsEl = document.getElementById("controls");
+
+      let currentImage = null;
+      let isGenerating = false;
+      let p5Instance = null;
+
+      function setStatus(message, isError = false) {
+        statusEl.textContent = message;
+        statusEl.classList.toggle("error", Boolean(isError));
+      }
+
+      function loadP5Image(url) {
+        if (!p5Instance) {
+          throw new Error("p5 instance is not initialized yet.");
+        }
+
+        return new Promise((resolve, reject) => {
+          p5Instance.loadImage(url, resolve, reject);
+        });
+      }
+
+      async function generateImage() {
+        if (isGenerating) {
+          return;
+        }
+
+        const prompt = promptInput.value.trim();
+        const model = modelInput.value.trim() || "x/flux2-klein";
+        const size = sizeInput.value;
+
+        if (!prompt) {
+          setStatus("Add a prompt first.", true);
+          return;
+        }
+
+        isGenerating = true;
+        generateButton.disabled = true;
+        setStatus("Generating...");
+
+        try {
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer ollama"
+            },
+            body: JSON.stringify({
+              model,
+              prompt,
+              size,
+              n: 1
+            })
+          });
+
+          const data = await response.json();
+
+          if (!response.ok || data.error) {
+            const message =
+              data.error?.message ||
+              data.error ||
+              `Request failed (${response.status})`;
+            throw new Error(message);
+          }
+
+          const b64 = data?.data?.[0]?.b64_json;
+          if (!b64) {
+            throw new Error("No image payload returned.");
+          }
+
+          const dataUrl = `data:image/png;base64,${b64}`;
+          currentImage = await loadP5Image(dataUrl);
+          setStatus(`Done: ${size}, model ${model}`);
+        } catch (error) {
+          currentImage = null;
+          const message =
+            error instanceof Error ? error.message : "Unknown error.";
+          const corsHint = /(cors|failed to fetch|networkerror)/i.test(message)
+            ? " If this is CORS, allow your origin in Ollama."
+            : "";
+          setStatus(`${message}${corsHint}`, true);
+        } finally {
+          isGenerating = false;
+          generateButton.disabled = false;
+        }
+      }
+
+      generateButton.addEventListener("click", generateImage);
+      promptInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          generateImage();
+        }
+      });
+
+      p5Instance = new p5((p) => {
+        p.setup = () => {
+          p.createCanvas(p.windowWidth, p.windowHeight);
+          p.pixelDensity(1);
+        };
+
+        p.draw = () => {
+          p.background("#090d12");
+
+          const topPadding = controlsEl.offsetHeight + 28;
+          const availableHeight = Math.max(80, p.height - topPadding - 16);
+          const availableWidth = p.width - 32;
+
+          if (!currentImage) {
+            p.noStroke();
+            p.fill("#8aa2bb");
+            p.textAlign(p.CENTER, p.CENTER);
+            p.textSize(20);
+            p.text("No image yet. Enter prompt and click Generate.", p.width / 2, p.height / 2);
+            return;
+          }
+
+          const imgRatio = currentImage.width / currentImage.height;
+          const areaRatio = availableWidth / availableHeight;
+
+          let drawW = availableWidth;
+          let drawH = availableHeight;
+
+          if (imgRatio > areaRatio) {
+            drawH = drawW / imgRatio;
+          } else {
+            drawW = drawH * imgRatio;
+          }
+
+          const x = (p.width - drawW) / 2;
+          const y = topPadding + (availableHeight - drawH) / 2;
+
+          p.noStroke();
+          p.fill("#0f1520");
+          p.rect(12, topPadding - 4, p.width - 24, availableHeight + 8, 12);
+
+          p.image(currentImage, x, y, drawW, drawH);
+        };
+
+        p.windowResized = () => {
+          p.resizeCanvas(p.windowWidth, p.windowHeight);
+        };
+      }, document.getElementById("app"));
+    </script>
+  </body>
+</html>
