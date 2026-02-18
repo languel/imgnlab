@@ -9,6 +9,7 @@
 | 2026-02-18 | self | Assumed `/api/generate` image size options would be respected for `x/flux2-klein`. | Verify output dimensions; in local tests `/api/generate` returned 1024x1024 despite width/height=512, while `/v1/images/generations` honored `size`. |
 | 2026-02-18 | self | Ran `git status` before confirming repo had a `.git` directory. | Check for `.git` first in ad-hoc folders to avoid unnecessary command failures. |
 | 2026-02-18 | self | Used global `loadImage` in p5 instance mode, causing `loadImage is not defined`. | In instance mode, call `p.loadImage` (or store and use the p5 instance) instead of global API names. |
+| 2026-02-18 | self | Ran commands without explicit workdir after renaming the folder, causing process launch errors. | After path renames, always pass explicit `workdir` in tool commands until environment cwd is updated. |
 
 ## User Preferences
 - Follow `AGENTS.md` skill routing and keep execution pragmatic/concise.
